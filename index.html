@@ -259,9 +259,10 @@ html,body{max-width:100%;overflow-x:hidden}
     <h1>Verify a card against its <em>blockchain anchor</em></h1>
     <p class="subtitle">
         Drop an exported IIC card (.html) and, if you have it, its anchor proof (the
-        <code>-anchor-proof.json</code> file downloaded from the card). Everything runs
-        in your browser, in a sandboxed frame with no network access &mdash; nothing is
-        uploaded and no new anchor is created.
+        <code>-anchor-proof.json</code> file downloaded from the card). The card itself is
+        checked in your browser, in a sandboxed frame with no network access &mdash; it is
+        never uploaded anywhere. If you add the proof, its Bitcoin anchor status is also
+        looked up live from VerifBox (see below) &mdash; no new anchor is ever created.
     </p>
     <p class="hero-note">
         This page is hosted on GitHub Pages as an <strong>independent mirror</strong> of
@@ -314,7 +315,10 @@ html,body{max-width:100%;overflow-x:hidden}
     </div>
     <p style="font-size:11.5px;color:var(--g3);margin-top:4px">
         Only the card's self-check runs if you don't have the proof file; add it to also check
-        that this exact file is the one that was anchored.
+        that this exact file is the one that was anchored. Adding the proof sends its two
+        OpenTimestamps commitments (not the card, not its content) to
+        <code>verifbox.com/api/completer</code> to look up their current Bitcoin status &mdash;
+        the same public check verifbox.com's own verifier performs.
     </p>
 
     <div id="resultsArea">
@@ -324,10 +328,13 @@ html,body{max-width:100%;overflow-x:hidden}
         <div id="rMeta"></div>
         <div class="scope-note" id="scopeNote" style="display:none">
             This page verifies the binding between the card file and its anchor proof using the
-            card's own canonicalization &mdash; the check that was missing. It does not
-            independently re-verify the Ed25519 / ML-DSA-65 signatures, the RFC&nbsp;3161
-            timestamp token, or the Bitcoin OpenTimestamps attestation inside the proof; those
-            are checked by the VerifBox verifier. Use the two together for a complete picture.
+            card's own canonicalization &mdash; the check that was missing &mdash; and looks up
+            the live Bitcoin status of both anchors via VerifBox's own public completion API,
+            reproducing its <code>canonique()</code> / <code>empreinteAttestation()</code> logic
+            exactly so the cross-check is the same one verifbox.com performs. It does not
+            independently re-verify the Ed25519 / ML-DSA-65 signatures or the RFC&nbsp;3161
+            timestamp token inside the proof; for that level of detail, use the VerifBox verifier
+            directly.
         </div>
     </div>
 </div>
@@ -405,13 +412,14 @@ html,body{max-width:100%;overflow-x:hidden}
 </script>
 <script>
 (function(){
+    var KEY='iic.cookieNoticeAck';
     var notice=document.getElementById('cookieNotice');
     var btn=document.getElementById('cookieOk');
     if(!notice||!btn)return;
-    try{if(localStorage.getItem('iic.cookieNoticeAck')==='1')return;}catch(e){}
+    try{if(localStorage.getItem(KEY)==='1')return;}catch(e){}
     setTimeout(function(){notice.classList.add('show');},400);
     btn.addEventListener('click',function(){
-        try{localStorage.setItem('iic.cookieNoticeAck','1');}catch(e){}
+        try{localStorage.setItem(KEY,'1');}catch(e){}
         notice.classList.remove('show');
         setTimeout(function(){notice.remove();},300);
     });
@@ -506,6 +514,40 @@ html,body{max-width:100%;overflow-x:hidden}
         return { complet:'confirmed', en_attente:'pending', invalide:'invalid', inverifiable:'unverifiable' }[s] || s;
     }
 
+    // --- Live Bitcoin anchor check via VerifBox's own completion API ---
+    // Exactly reproduces VerifBox's own verifier.js logic (canonique() + empreinteAttestation()),
+    // so the cross-check below is byte-for-byte what verifbox.com/verify itself computes.
+    function canonique(contenu){
+        for (const [k,v] of Object.entries(contenu)){
+            if (typeof v !== 'string' || !/^[\x00-\x7F]*$/.test(k+v)) throw new Error('non-canonical proof content');
+        }
+        return '{' + Object.keys(contenu).sort().map(k => JSON.stringify(k)+':'+JSON.stringify(contenu[k])).join(',') + '}';
+    }
+    async function empreinteAttestation(contenu, signatures){
+        const msg = 'verifbox-attestation-v1\n' + canonique(contenu) + '\n' + signatures.ed25519 + '\n' + signatures.ml_dsa_65;
+        const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(msg));
+        return Array.from(new Uint8Array(buf), b => b.toString(16).padStart(2,'0')).join('');
+    }
+    async function checkAnchorLive(ots){
+        const res = await fetch('https://verifbox.com/api/completer', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ots })
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return await res.json();
+    }
+    function setAnchorValue(id, state){
+        // state: {phase:'checking'} | {phase:'error', message, fallback} | {phase:'done', ok, html}
+        const el = document.getElementById(id);
+        if (!el) return;
+        if (state.phase === 'checking'){ el.style.color='var(--t2)'; el.innerHTML='checking live via verifbox.com&hellip;'; return; }
+        if (state.phase === 'error'){ el.style.color='var(--amber)'; el.innerHTML='live check unavailable ('+state.message+') &mdash; '+state.fallback; return; }
+        el.style.color = state.ok===false ? 'var(--red)' : 'inherit';
+        el.innerHTML = state.html;
+    }
+    function explorerLink(tx){
+        return tx ? ' &middot; <a href="https://mempool.space/tx/'+tx+'" target="_blank" rel="noopener">view on mempool.space</a>' : '';
+    }
+
     async function run(){
         if (!cardText) return;
         resultsArea.style.display = 'block';
@@ -549,18 +591,58 @@ html,body{max-width:100%;overflow-x:hidden}
                 }
 
                 const c = proofObj.contenu || {};
+                const sig = proofObj.signatures || {};
                 const tsa = (proofObj.jetons && proofObj.jetons.iic_tsa) || {};
                 const anc = proofObj.ancrages || {};
-                let metaHtml = '<div class="kv">';
+                let metaHtml = '<div class="kv" id="metaKv">';
                 metaHtml += '<div class="k">Timestamped</div><div class="v">'+(c.horodatage||'—')+'</div>';
                 metaHtml += '<div class="k">Signing key</div><div class="v">'+(c.cle||'—')+'</div>';
                 metaHtml += '<div class="k">Issuer</div><div class="v">'+(c.emetteur||'—')+'</div>';
                 if (tsa.heure) metaHtml += '<div class="k">IIC TSA token</div><div class="v">'+tsa.heure+' (RFC 3161, policy '+(tsa.politique||'—')+')</div>';
-                if (anc.attestation) metaHtml += '<div class="k">Attestation anchor</div><div class="v">'+fmtState(anc.attestation.etat)+' ('+(anc.attestation.format||'—')+')</div>';
-                if (anc.bitcoin) metaHtml += '<div class="k">Bitcoin anchor</div><div class="v">'+fmtState(anc.bitcoin.etat)+' ('+(anc.bitcoin.format||'—')+')</div>';
+                if (anc.attestation) metaHtml += '<div class="k">Attestation anchor</div><div class="v" id="vAttestation">checking live via verifbox.com&hellip;</div>';
+                if (anc.bitcoin) metaHtml += '<div class="k">Bitcoin anchor</div><div class="v" id="vBitcoin">checking live via verifbox.com&hellip;</div>';
                 metaHtml += '</div>';
                 rMeta.innerHTML = metaHtml;
                 scopeNote.style.display = 'block';
+
+                // Live checks run after paint, each independently, via VerifBox's own
+                // public completion API (same one verifbox.com/verify itself calls).
+                // Only the proof's OTS commitment bytes are sent — never the card or its content.
+                if (anc.bitcoin && anc.bitcoin.ots){
+                    (async () => {
+                        try {
+                            const r = await checkAnchorLive(anc.bitcoin.ots);
+                            const ok = r.empreinte === c.empreinte;
+                            let html;
+                            if (!ok) html = 'does not match this card’s fingerprint — treat as invalid';
+                            else if (r.etat === 'complet') html = '&#10003; confirmed &mdash; block '+r.bloc.hauteur+', '+new Date(r.bloc.date).toUTCString()+explorerLink(r.bloc.transaction);
+                            else if (r.etat === 'en_attente') html = 'pending — not yet confirmed on-chain';
+                            else if (r.etat === 'inverifiable') html = 'unverifiable right now (calendar server issue) — try again shortly or check verifbox.com';
+                            else html = 'invalid';
+                            setAnchorValue('vBitcoin', {phase:'done', ok: ok && r.etat!=='invalide', html});
+                        } catch(e){
+                            setAnchorValue('vBitcoin', {phase:'error', message: e.message, fallback: 'file recorded: '+fmtState(anc.bitcoin.etat)});
+                        }
+                    })();
+                }
+                if (anc.attestation && anc.attestation.ots){
+                    (async () => {
+                        try {
+                            const attendue = await empreinteAttestation(c, sig);
+                            const r = await checkAnchorLive(anc.attestation.ots);
+                            const ok = r.empreinte === attendue;
+                            let html;
+                            if (!ok) html = 'does not match this proof’s attestation — treat as invalid';
+                            else if (r.etat === 'complet') html = '&#10003; confirmed &mdash; block '+r.bloc.hauteur+', '+new Date(r.bloc.date).toUTCString()+explorerLink(r.bloc.transaction);
+                            else if (r.etat === 'en_attente') html = 'pending — not yet confirmed on-chain';
+                            else if (r.etat === 'inverifiable') html = 'unverifiable right now (calendar server issue) — try again shortly or check verifbox.com';
+                            else html = 'invalid';
+                            setAnchorValue('vAttestation', {phase:'done', ok: ok && r.etat!=='invalide', html});
+                        } catch(e){
+                            setAnchorValue('vAttestation', {phase:'error', message: e.message, fallback: 'file recorded: '+fmtState(anc.attestation.etat)});
+                        }
+                    })();
+                }
             }
         } else {
             row(rProof, 'info', '&#8505;', 'No anchor proof provided', 'Add the <code>&lt;CID&gt;-anchor-proof.json</code> file to also check that this exact file is the one that was anchored on-chain.');
