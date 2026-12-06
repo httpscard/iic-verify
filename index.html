@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Verify a card's blockchain anchor — Internet Identity Card ™ | Prove and Protect Your Online Identity</title>
+<meta name="description" content="Check that an exported Internet Identity Card file matches the fingerprint recorded in its VerifBox anchor proof (RFC 3161 timestamp + OpenTimestamps Bitcoin attestation). Runs entirely in your browser — nothing is uploaded.">
+<meta name="keywords" content="verify card, anchor proof, blockchain anchor, VerifBox, Internet Identity Card, IIC, SHA-256, OpenTimestamps, RFC 3161, canonical fingerprint">
+<meta name="author" content="Https Card — Internet Identity Card Ltd">
+<meta name="robots" content="index, follow">
+<meta name="language" content="English">
+<meta name="rating" content="General">
+<link rel="canonical" href="https://www.internetidentitycard.com/verify-anchor.html">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://www.internetidentitycard.com/verify-anchor.html">
+<meta property="og:title" content="Verify a card's blockchain anchor — Internet Identity Card ™ | Prove and Protect Your Online Identity">
+<meta property="og:description" content="Check that an exported Internet Identity Card file matches the fingerprint recorded in its VerifBox anchor proof. Runs entirely in your browser — nothing is uploaded.">
+<meta property="og:image" content="https://www.internetidentitycard.com/og-image.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:site_name" content="Internet Identity Card ™">
+<meta property="og:locale" content="en_GB">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:url" content="https://www.internetidentitycard.com/verify-anchor.html">
+<meta name="twitter:title" content="Verify a card's blockchain anchor — Internet Identity Card ™">
+<meta name="twitter:description" content="Check that an exported Internet Identity Card file matches the fingerprint recorded in its VerifBox anchor proof. Runs entirely in your browser — nothing is uploaded.">
+<meta name="twitter:image" content="https://www.internetidentitycard.com/og-image.png">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="apple-touch-icon" href="favicon.png">
+<meta name="theme-color" content="#0D1B2A">
+<style>
+:root{
+    --navy:#0D1B2A;--navy2:#1A2B3C;--cyan:#00AEEF;--cyan2:#0090C8;
+    --white:#FFFFFF;--off:#F8FAFC;--g1:#1E293B;--g2:#334155;--g3:#7C8CA0;
+    --g4:#94A3B8;--g5:#CBD5E1;--g6:#E2E8F0;--g7:#F1F5F9;
+    --green:#059669;--green2:#D1FAE5;--red:#DC2626;--amber:#D4A017;
+    --gold:#D4A017;--font:system-ui,-apple-system,"Segoe UI",sans-serif;
+    --mono:"SF Mono","Cascadia Code","Consolas",ui-monospace,monospace
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+html{background:var(--navy);color-scheme:dark}
+body{font-family:var(--font);background:var(--navy);color:var(--white);min-height:100vh;
+    -webkit-font-smoothing:antialiased;line-height:1.6}
+a{color:var(--cyan);text-decoration:none;transition:.2s}
+a:hover{color:#00C8FF}
+.bar{position:fixed;top:0;left:0;right:0;height:6px;background:var(--cyan);z-index:100}
+.gold-bar{position:fixed;bottom:0;left:0;right:0;height:4px;background:#00AEEF;z-index:100}
+.nav{position:fixed;top:6px;left:0;right:0;z-index:99;backdrop-filter:blur(20px);
+    background:rgba(13,27,42,.92);border-bottom:1px solid var(--g2)}
+.nav-inner{max-width:1100px;margin:0 auto;display:flex;align-items:center;
+    justify-content:space-between;padding:12px 24px;gap:24px}
+.nav-logo{text-decoration:none;flex-shrink:0;display:flex;align-items:center;gap:12px}
+.nav-logo-img{width:auto;height:42px;display:block}
+.nav-links{display:flex;align-items:center;gap:24px;flex-wrap:wrap}
+.nav-link{color:var(--g4);text-decoration:none;font-size:13px;font-weight:500;
+    transition:.2s;text-transform:uppercase;letter-spacing:1px;position:relative;
+    padding:6px 0;cursor:pointer}
+.nav-link:hover,.nav-link.active{color:var(--cyan)}
+.nav-link.active::after{content:"";position:absolute;bottom:-2px;left:0;right:0;
+    height:2px;background:var(--cyan);border-radius:2px}
+.nav-dropdown{position:relative}
+.nav-dropdown-toggle{cursor:pointer;display:inline-flex;align-items:center;gap:5px}
+.nav-dropdown-toggle::after{content:"\25BE";font-size:10px;opacity:.7}
+.nav-dropdown-menu{position:absolute;top:calc(100% + 12px);left:50%;transform:translateX(-50%);
+    background:var(--navy2);border:1px solid var(--g2);border-radius:8px;
+    padding:8px 0;min-width:220px;
+    opacity:0;visibility:hidden;transform:translateX(-50%) translateY(-6px);
+    transition:.2s;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+@media (hover: hover) and (pointer: fine) {
+  .nav-dropdown:hover .nav-dropdown-menu,
+  .nav-dropdown:focus-within .nav-dropdown-menu {
+    opacity:1;visibility:visible;transform:translateX(-50%) translateY(0);
+  }
+}
+.nav-dropdown-menu a{display:block;padding:9px 18px;font-size:12px;color:var(--g4);
+    text-decoration:none;letter-spacing:.5px}
+.nav-dropdown-menu a:hover{background:rgba(0,174,239,.08);color:var(--cyan)}
+.nav-dropdown-menu .menu-divider{height:1px;background:var(--g2);margin:6px 0}
+.menu-toggle{display:none;background:none;border:none;color:var(--white);
+    font-size:22px;cursor:pointer;padding:4px}
+.container{max-width:920px;margin:0 auto;padding:140px 24px 80px}
+.hero{text-align:center;padding:30px 0 50px}
+.eyebrow{font-size:11px;color:var(--cyan);font-weight:700;letter-spacing:3px;
+    text-transform:uppercase;margin-bottom:16px}
+h1{font-size:clamp(28px,5vw,44px);font-weight:700;line-height:1.15;letter-spacing:-1px;margin-bottom:16px}
+h1 em{font-style:normal;color:var(--cyan)}
+.subtitle{font-size:clamp(15px,2vw,17px);color:var(--g4);max-width:680px;margin:0 auto;line-height:1.6}
+.hero-note{font-size:12.5px;color:var(--g3);max-width:680px;margin:14px auto 0;line-height:1.6;
+    background:rgba(0,174,239,.06);border:1px solid rgba(0,174,239,.2);border-radius:8px;
+    padding:10px 16px;display:inline-block}
+.hero-note strong{color:var(--g5)}
+.card{background:var(--navy2);border:1px solid var(--g2);border-radius:14px;padding:32px;margin-bottom:24px}
+.card h2{font-size:20px;font-weight:700;color:var(--white);margin-bottom:14px;
+    display:flex;align-items:center;gap:10px}
+.card h2::before{content:"";display:inline-block;width:4px;height:22px;background:var(--cyan);border-radius:2px}
+.card h3{font-size:14px;font-weight:600;color:var(--cyan);text-transform:uppercase;letter-spacing:1.5px;margin:20px 0 10px}
+.card p{color:var(--g4);margin-bottom:14px}
+.card ul,.card ol{padding-left:24px;color:var(--g4);margin-bottom:14px}
+.card li{margin-bottom:8px}
+.card strong{color:var(--white)}
+.dropzones{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:8px}
+@media(max-width:700px){.dropzones{grid-template-columns:1fr}}
+.uploader{border:2px dashed var(--g2);border-radius:12px;padding:28px 18px;text-align:center;
+    cursor:pointer;transition:.2s;background:rgba(0,0,0,.15)}
+.uploader:hover{border-color:var(--cyan);background:rgba(0,174,239,.05)}
+.uploader.drag{border-color:var(--cyan);background:rgba(0,174,239,.1)}
+.uploader.has-file{border-color:var(--green);background:rgba(5,150,105,.08)}
+.uploader-icon{font-size:30px;margin-bottom:10px;color:var(--cyan)}
+.uploader-text{color:var(--g4);font-size:13.5px}
+.uploader-text strong{color:var(--white);word-break:break-all}
+.uploader-sub{font-size:11px;color:var(--g3);margin-top:6px}
+.btn{background:var(--cyan);color:var(--navy);padding:12px 28px;border-radius:8px;
+    font-weight:700;font-size:14px;border:none;cursor:pointer;transition:.2s;
+    text-decoration:none;display:inline-flex;align-items:center;gap:8px}
+.btn:hover{background:#00C8FF;transform:translateY(-1px);color:var(--navy)}
+.btn:disabled{opacity:.4;cursor:not-allowed;transform:none}
+.hash-box{background:#000;border:1px solid var(--g2);border-radius:8px;padding:14px;
+    font-family:var(--mono);font-size:11px;color:var(--cyan);word-break:break-all;
+    margin:8px 0;line-height:1.5}
+.result-row{display:flex;align-items:flex-start;gap:12px;padding:16px 18px;border-radius:10px;margin-bottom:12px}
+.result-row.ok{background:rgba(5,150,105,.12);border:1px solid var(--green)}
+.result-row.bad{background:rgba(220,38,38,.12);border:1px solid var(--red)}
+.result-row.info{background:rgba(0,174,239,.08);border:1px solid rgba(0,174,239,.3)}
+.result-row.waiting{background:rgba(255,255,255,.04);border:1px solid var(--g2)}
+.ri{font-size:18px;flex-shrink:0;line-height:1.4}
+.ok .ri{color:#34D399}.bad .ri{color:#F87171}.info .ri{color:var(--cyan)}.waiting .ri{color:var(--g4)}
+.rt{font-size:14.5px;font-weight:700;margin-bottom:3px}
+.ok .rt{color:#34D399}.bad .rt{color:#F87171}.info .rt{color:var(--cyan)}.waiting .rt{color:var(--g5)}
+.rd{font-size:13px;color:var(--g5);line-height:1.6}
+.rd code{background:rgba(0,0,0,.4);padding:1px 6px;border-radius:4px;font-family:var(--mono);font-size:11px;color:var(--cyan);word-break:break-all}
+.kv{display:grid;grid-template-columns:150px 1fr;gap:7px 16px;margin:14px 0;
+    background:rgba(0,0,0,.25);border-radius:8px;padding:16px;border-left:3px solid var(--cyan);font-size:12.5px}
+.kv .k{color:var(--cyan);font-weight:600;text-transform:uppercase;letter-spacing:.6px;align-self:start}
+.kv .v{color:var(--white);font-family:var(--mono);font-size:12px;word-break:break-all}
+#resultsArea{display:none;margin-top:20px}
+.scope-note{font-size:12px;color:var(--g3);border-top:1px solid var(--g2);padding-top:14px;margin-top:18px;line-height:1.6}
+.integrity-card{background:rgba(0,174,239,.04);border:1px solid rgba(0,174,239,.2);
+    border-radius:14px;padding:28px 32px;margin-bottom:24px;
+    display:flex;align-items:center;justify-content:space-between;gap:24px;flex-wrap:wrap}
+.integrity-card-text h2{font-size:18px;font-weight:700;color:var(--white);margin-bottom:6px;
+    display:flex;align-items:center;gap:10px}
+.integrity-card-text h2::before{content:"";display:inline-block;width:4px;height:20px;
+    background:var(--cyan);border-radius:2px}
+.integrity-card-text p{color:var(--g4);font-size:14px;margin:0;max-width:520px;line-height:1.6}
+.footer{background:var(--navy2);border-top:1px solid var(--g2);padding:50px 24px 30px;margin-top:60px}
+.footer-inner{max-width:1100px;margin:0 auto}
+.footer-grid{display:grid;grid-template-columns:1.5fr 1fr 1fr 1fr;gap:40px;margin-bottom:40px}
+.footer-brand{font-size:14px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;
+    color:var(--white);margin-bottom:6px}
+.footer-brand em{font-style:normal;color:var(--cyan)}
+.footer-tagline-top{font-size:11px;color:var(--cyan);font-weight:600;letter-spacing:1px;
+    text-transform:uppercase;margin-bottom:14px}
+.footer-desc{color:var(--g4);font-size:13px;line-height:1.6}
+.footer-col h4{font-size:11px;color:var(--cyan);font-weight:700;letter-spacing:1.5px;
+    text-transform:uppercase;margin-bottom:14px}
+.footer-col a{display:block;color:var(--g4);text-decoration:none;font-size:13px;
+    margin-bottom:8px;transition:.2s}
+.footer-col a:hover{color:var(--cyan)}
+.footer-bottom{border-top:1px solid var(--g2);padding-top:24px;text-align:center;
+    color:var(--g3);font-size:11px;line-height:1.8}
+.footer-bottom strong{color:var(--g6)}
+.footer-bottom a{color:var(--g4)}
+.footer-bottom a:hover{color:var(--cyan)}
+.cookie-notice{position:fixed;bottom:24px;left:24px;right:24px;max-width:540px;margin:0 auto;
+    background:rgba(13,27,42,.96);backdrop-filter:blur(20px);border:1px solid var(--cyan);
+    border-radius:12px;padding:18px 22px;
+    box-shadow:0 10px 40px rgba(0,0,0,.4),0 0 0 1px rgba(0,174,239,.15);
+    z-index:200;display:none;align-items:center;gap:16px;animation:cookieSlideUp .4s ease-out}
+.cookie-notice.show{display:flex}
+@keyframes cookieSlideUp{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+.cookie-icon{flex-shrink:0;width:38px;height:38px;background:rgba(0,174,239,.12);
+    border:1px solid rgba(0,174,239,.3);border-radius:50%;display:flex;align-items:center;
+    justify-content:center;font-size:18px}
+.cookie-text{flex:1;font-size:13px;line-height:1.5;color:var(--g4)}
+.cookie-text strong{color:var(--white)}
+.cookie-text a{color:var(--cyan);text-decoration:none}
+.cookie-text a:hover{text-decoration:underline}
+.cookie-ok{flex-shrink:0;background:var(--cyan);color:var(--navy);padding:9px 18px;
+    border-radius:6px;font-size:12px;font-weight:700;border:none;cursor:pointer;
+    text-transform:uppercase;letter-spacing:1px;transition:.2s}
+.cookie-ok:hover{background:#00C8FF;transform:translateY(-1px)}
+html,body{max-width:100%;overflow-x:hidden}
+*{min-width:0}
+@media(max-width:900px){
+    .footer-grid{grid-template-columns:1fr 1fr;gap:30px}
+    .menu-toggle{display:block}
+    .nav-logo-img{height:36px}
+    .nav-links{position:fixed;top:60px;left:0;right:0;background:#0D1B2A;
+        flex-direction:column;align-items:stretch;gap:0;padding:14px 0;
+        border-bottom:1px solid #0D1B2A;max-height:0;overflow:hidden;
+        transition:max-height .3s,padding .3s}
+    .nav-links.open{max-height:900px;padding:14px 0}
+    .nav-link{padding:12px 24px;border-radius:0}
+    .nav-link.active::after{display:none}
+    .nav-link.active{background:#0D1B2A}
+    .nav-dropdown-menu{position:static;transform:none;opacity:1;visibility:visible;
+        background:rgba(0,0,0,.25);border:none;border-radius:0;
+        padding:0;margin:0;box-shadow:none;display:none}
+    .nav-dropdown.open .nav-dropdown-menu{display:block}
+    .nav-dropdown-menu a{padding:10px 40px;font-size:11px}
+    .nav-dropdown-toggle::after{transition:.2s}
+    .nav-dropdown.open .nav-dropdown-toggle::after{transform:rotate(180deg)}
+    .integrity-card{flex-direction:column;align-items:flex-start}
+}
+@media(max-width:600px){
+    .container{padding:120px 16px 60px}
+    .nav-inner{padding:10px 16px}
+    .nav-logo-img{height:32px}
+    .footer-grid{grid-template-columns:1fr}
+    .kv{grid-template-columns:1fr;gap:4px}
+    .cookie-notice{bottom:12px;left:12px;right:12px;padding:14px 16px;flex-wrap:wrap;gap:12px}
+    .cookie-icon{width:32px;height:32px;font-size:15px}
+    .cookie-text{font-size:12px;flex:1 1 calc(100% - 50px)}
+    .cookie-ok{flex:1 1 100%;padding:11px;font-size:11px}
+}
+</style>
+</head>
+<body>
+<div class="bar"></div>
+<nav class="nav">
+    <div class="nav-inner">
+        <a href="https://www.internetidentitycard.com/" class="nav-logo">
+            <img src="https://www.internetidentitycard.com/iic-logo-nav.png" alt="Internet Identity Card logo" class="nav-logo-img" width="200" height="188">
+        </a>
+        <button class="menu-toggle" id="menuToggle" aria-label="Toggle menu">&#9776;</button>
+        <div class="nav-links" id="navLinks">
+            <a href="https://www.internetidentitycard.com/" class="nav-link">Home</a>
+            <div class="nav-dropdown" id="aboutDropdown">
+                <span class="nav-link nav-dropdown-toggle">About</span>
+                <div class="nav-dropdown-menu">
+                    <a href="https://www.internetidentitycard.com/company-history.html">Company history</a>
+                    <a href="https://www.internetidentitycard.com/statements-participation.html">Statements &amp; participation</a>
+                    <a href="https://www.internetidentitycard.com/legal-notice.html">Legal notice</a>
+                    <a href="https://www.internetidentitycard.com/terms-conditions.html">Terms &amp; Conditions</a>
+                    <a href="https://trademarks.ipo.gov.uk/ipo-tmcase/page/Results/1/UK00003166480" target="_blank" rel="noopener">Trademark &#8599;</a>
+                    <a href="https://ico.org.uk/ESDWebPages/Entry/ZA457585" target="_blank" rel="noopener">Data protection &#8599;</a>
+                    <a href="https://www.internetidentitycard.com/privacy-policy.html">Privacy policy</a>
+                    <a href="https://www.internetidentitycard.com/cookie-policy.html">Cookie policy</a>
+                    <a href="https://www.internetidentitycard.com/disclaimer.html">Disclaimer</a>
+                    <a href="https://www.internetidentitycard.com/prior-art.html">Prior art record</a>
+                    <div class="menu-divider"></div>
+                    <a href="https://www.internetidentitycard.com/integrity-public.html">Page integrity</a>
+                </div>
+            </div>
+            <a href="https://www.internetidentitycard.com/why-offline-first.html" class="nav-link">Why offline-first</a>
+            <a href="https://www.internetidentitycard.com/docs.html" class="nav-link">Docs</a>
+            <a href="https://www.internetidentitycard.com/verify.html" class="nav-link">Verify download</a>
+            <a href="https://www.internetidentitycard.com/verify-anchor.html" class="nav-link">Verify a card (official site)</a>
+            <a href="https://www.internetidentitycard.com/contact.html" class="nav-link">Contact</a>
+        </div>
+    </div>
+</nav>
+<div class="container">
+<div class="hero">
+    <div class="eyebrow">Cryptographic verification &middot; independent mirror</div>
+    <h1>Verify a card against its <em>blockchain anchor</em></h1>
+    <p class="subtitle">
+        Drop an exported IIC card (.html) and, if you have it, its anchor proof (the
+        <code>-anchor-proof.json</code> file downloaded from the card). Everything runs
+        in your browser, in a sandboxed frame with no network access &mdash; nothing is
+        uploaded and no new anchor is created.
+    </p>
+    <p class="hero-note">
+        This page is hosted on GitHub Pages as an <strong>independent mirror</strong> of
+        <a href="https://www.internetidentitycard.com/verify-anchor.html">internetidentitycard.com/verify-anchor.html</a>,
+        so that card verification does not depend solely on the main site's own infrastructure.
+        The verification logic below is self-contained and identical either way.
+    </p>
+    <p class="hero-note">
+        Works with cards exported from <strong>generator v10.3 or later</strong>. Cards
+        exported from an earlier version were not built with the self-check fields this
+        page relies on, so this page cannot verify them &mdash; re-export the card with the
+        current generator if you need to check one. The generator itself is not publicly
+        distributed &mdash; this page only verifies cards that have already been issued to
+        their holders, it does not let anyone create one.
+    </p>
+</div>
+
+<div class="card">
+    <h2>Why this page exists</h2>
+    <p>
+        A generic file-hash checker &mdash; one that simply runs SHA-256 over the raw bytes of
+        an uploaded file &mdash; will always report an IIC card as &ldquo;modified&rdquo;, even
+        when it is untouched. This is not a bug in that checker. An IIC card carries its own
+        reference fingerprint inside itself, in a small embedded field; computing a file's own
+        exact hash and writing it back into that same file is mathematically circular, so every
+        self-verifying document of this kind defines its fingerprint over a <em>canonical
+        form</em> of the page (its rendered DOM, with that one field and a couple of
+        live-only elements blanked back out) rather than over the literal bytes on disk.
+        That canonical form is exactly what gets anchored to VerifBox and, through it, to
+        Bitcoin. This page reproduces that canonical form the same way the card itself does,
+        so the comparison is apples to apples.
+    </p>
+</div>
+
+<div class="card">
+    <h2>Check your files</h2>
+    <div class="dropzones">
+        <div class="uploader" id="dzCard">
+            <div class="uploader-icon">&uarr;</div>
+            <div class="uploader-text"><strong id="dzCardLabel">Drop the card (.html)</strong></div>
+            <div class="uploader-sub">Required &middot; or click to select</div>
+            <input type="file" id="fileCard" accept=".html,.htm" style="display:none">
+        </div>
+        <div class="uploader" id="dzProof">
+            <div class="uploader-icon">&uarr;</div>
+            <div class="uploader-text"><strong id="dzProofLabel">Drop the anchor proof (.json)</strong></div>
+            <div class="uploader-sub">Optional &middot; or click to select</div>
+            <input type="file" id="fileProof" accept=".json" style="display:none">
+        </div>
+    </div>
+    <p style="font-size:11.5px;color:var(--g3);margin-top:4px">
+        Only the card's self-check runs if you don't have the proof file; add it to also check
+        that this exact file is the one that was anchored.
+    </p>
+
+    <div id="resultsArea">
+        <h3 style="margin-top:28px">Result</h3>
+        <div id="rCard"></div>
+        <div id="rProof"></div>
+        <div id="rMeta"></div>
+        <div class="scope-note" id="scopeNote" style="display:none">
+            This page verifies the binding between the card file and its anchor proof using the
+            card's own canonicalization &mdash; the check that was missing. It does not
+            independently re-verify the Ed25519 / ML-DSA-65 signatures, the RFC&nbsp;3161
+            timestamp token, or the Bitcoin OpenTimestamps attestation inside the proof; those
+            are checked by the VerifBox verifier. Use the two together for a complete picture.
+        </div>
+    </div>
+</div>
+
+<!-- ✦ PAGE INTEGRITY CARD -->
+<div class="integrity-card">
+    <div class="integrity-card-text">
+        <h2>Verifying a download instead?</h2>
+        <p>To check the generator, a PDF, or another published release file against its official fingerprint, use the main verification page.</p>
+    </div>
+    <a href="https://www.internetidentitycard.com/verify.html" class="btn" style="flex-shrink:0">Verify a download &rarr;</a>
+</div>
+</div>
+
+<footer class="footer">
+    <div class="footer-inner">
+        <div class="footer-grid">
+            <div>
+                <div class="footer-brand">INTERNET <em>IDENTITY CARD</em> &trade;</div>
+                <div class="footer-tagline-top">Prove and Protect Your Online Identity</div>
+                <p class="footer-desc">Designed as a self-contained identity file using cryptographic verification without centralized infrastructure. This page is an independent GitHub Pages mirror; the canonical site is internetidentitycard.com.</p>
+            </div>
+            <div class="footer-col">
+                <h4>Product</h4>
+                <a href="https://www.internetidentitycard.com/docs.html">Documentation</a>
+                <a href="https://www.internetidentitycard.com/verify.html">Verify download</a>
+                <a href="https://www.internetidentitycard.com/why-offline-first.html">Why offline-first</a>
+                <a href="https://www.internetidentitycard.com/integrity-public.html">Page integrity</a>
+                <a href="https://www.internetidentitycard.com/">Home</a>
+            </div>
+            <div class="footer-col">
+                <h4>Company</h4>
+                <a href="https://www.internetidentitycard.com/company-history.html">Company history</a>
+                <a href="https://www.internetidentitycard.com/statements-participation.html">Statements &amp; participation</a>
+                <a href="https://www.internetidentitycard.com/legal-notice.html">Legal notice</a>
+                <a href="https://www.internetidentitycard.com/contact.html">Contact</a>
+            </div>
+            <div class="footer-col">
+                <h4>Legal</h4>
+                <a href="https://www.internetidentitycard.com/privacy-policy.html">Privacy policy</a>
+                <a href="https://www.internetidentitycard.com/cookie-policy.html">Cookie policy</a>
+                <a href="https://www.internetidentitycard.com/disclaimer.html">Disclaimer</a>
+                <a href="https://www.internetidentitycard.com/terms-conditions.html">Terms &amp; Conditions</a>
+            </div>
+        </div>
+        <div class="footer-bottom">
+            <strong>&copy; 2013&ndash;2026 Https Card &mdash; Internet Identity Card Ltd</strong><br>
+            UK Company No. 09168431 &middot; UK Trademark UK00003166480<br>
+            124 City Road, London EC1V 2NX, United Kingdom
+        </div>
+    </div>
+</footer>
+<div class="gold-bar"></div>
+<div class="cookie-notice" id="cookieNotice" role="dialog" aria-label="Cookie notice">
+    <div class="cookie-icon">&#128274;</div>
+    <div class="cookie-text">
+        <strong>We respect your privacy.</strong> This page uses no cookies and no analytics. It is a static mirror on GitHub Pages.
+    </div>
+    <button class="cookie-ok" id="cookieOk" aria-label="Acknowledge cookie notice">OK</button>
+</div>
+
+<script>
+(function(){
+    const toggle=document.getElementById('menuToggle');
+    const links=document.getElementById('navLinks');
+    if(toggle&&links)toggle.addEventListener('click',()=>links.classList.toggle('open'));
+    const dd=document.getElementById('aboutDropdown');
+    if(dd){
+        const tg=dd.querySelector('.nav-dropdown-toggle');
+        tg.addEventListener('click',e=>{
+            if(window.innerWidth<=900){e.preventDefault();dd.classList.toggle('open');}
+        });
+    }
+})();
+</script>
+<script>
+(function(){
+    var notice=document.getElementById('cookieNotice');
+    var btn=document.getElementById('cookieOk');
+    if(!notice||!btn)return;
+    try{if(localStorage.getItem('iic.cookieNoticeAck')==='1')return;}catch(e){}
+    setTimeout(function(){notice.classList.add('show');},400);
+    btn.addEventListener('click',function(){
+        try{localStorage.setItem('iic.cookieNoticeAck','1');}catch(e){}
+        notice.classList.remove('show');
+        setTimeout(function(){notice.remove();},300);
+    });
+})();
+</script>
+
+<script>
+(function(){
+    let cardText = null, proofObj = null;
+    const dzCard = document.getElementById('dzCard'), fileCard = document.getElementById('fileCard'),
+          dzProof = document.getElementById('dzProof'), fileProof = document.getElementById('fileProof');
+    const resultsArea = document.getElementById('resultsArea'),
+          rCard = document.getElementById('rCard'), rProof = document.getElementById('rProof'),
+          rMeta = document.getElementById('rMeta'), scopeNote = document.getElementById('scopeNote');
+
+    function row(container, cls, icon, title, detailHtml){
+        const d = document.createElement('div');
+        d.className = 'result-row ' + cls;
+        d.innerHTML = '<div class="ri">'+icon+'</div><div><div class="rt">'+title+'</div><div class="rd">'+detailHtml+'</div></div>';
+        container.appendChild(d);
+    }
+    function clear(el){ el.innerHTML=''; }
+
+    let msgSeq = 0;
+    function computeCanonicalHash(html){
+        return new Promise(function(resolve, reject){
+            const token = 'iic-verify-' + (++msgSeq) + '-' + Math.random().toString(36).slice(2);
+            const iframe = document.createElement('iframe');
+            iframe.setAttribute('sandbox', 'allow-scripts');
+            iframe.style.cssText = 'position:absolute;left:-9999px;top:-9999px;width:1px;height:1px;border:0;visibility:hidden';
+            let settled = false, timer;
+            function cleanup(){
+                if(timer) clearTimeout(timer);
+                window.removeEventListener('message', onMsg);
+                try{ iframe.remove(); }catch(e){}
+            }
+            function onMsg(ev){
+                const d = ev.data;
+                if (!d || d.token !== token) return;
+                if (settled) return;
+                settled = true; cleanup();
+                if (d.error) reject(new Error(d.error));
+                else resolve({ live: d.live || null, ref: d.ref || null, found: !!d.found });
+            }
+            window.addEventListener('message', onMsg);
+            const guard = '<script>(function(){' +
+                'window.fetch=function(){return Promise.reject(new Error("verification sandbox: network disabled"))};' +
+                'try{Object.defineProperty(navigator,"onLine",{value:false,configurable:true})}catch(_e){}' +
+                'if(window.XMLHttpRequest){XMLHttpRequest.prototype.open=function(){throw new Error("verification sandbox: network disabled")}}' +
+                'var _s=document.currentScript;if(_s&&_s.remove)_s.remove();' +
+                '})()<\/script>';
+            const poller = '<script>(function(){' +
+                'var TOKEN=' + JSON.stringify(token) + ';' +
+                'var attempts=0;' +
+                'var timer=setInterval(function(){' +
+                    'attempts++;' +
+                    'try{' +
+                        'var refEl=document.getElementById("intRef");' +
+                        'var liveEl=document.getElementById("intLive");' +
+                        'if(refEl&&liveEl){' +
+                            'var ref=(refEl.textContent||"").trim();' +
+                            'var live=(liveEl.textContent||"").trim();' +
+                            'if(/^[0-9a-f]{64}$/.test(live)){' +
+                                'clearInterval(timer);' +
+                                'parent.postMessage({token:TOKEN,found:true,live:live,ref:/^[0-9a-f]{64}$/.test(ref)?ref:null},"*");' +
+                                'return;' +
+                            '}' +
+                        '} else if (attempts>10) {' +
+                            'clearInterval(timer);' +
+                            'parent.postMessage({token:TOKEN,found:false},"*");' +
+                            'return;' +
+                        '}' +
+                    '}catch(e){}' +
+                    'if(attempts>120){' +
+                        'clearInterval(timer);' +
+                        'parent.postMessage({token:TOKEN,error:"Timed out waiting for the card to self-check (6s). Is this really an exported IIC card?"},"*");' +
+                    '}' +
+                '},50);' +
+                '})()<\/script>';
+            iframe.onerror = function(){ if(!settled){ settled=true; cleanup(); reject(new Error('Could not load the file as a page.')); } };
+            timer = setTimeout(function(){
+                if(!settled){ settled=true; cleanup(); reject(new Error('Timed out waiting for a response from the sandboxed frame.')); }
+            }, 8000);
+            const headMatch = html.match(/<head[^>]*>/i);
+            const withGuard = headMatch ? html.replace(headMatch[0], headMatch[0] + guard) : guard + html;
+            iframe.srcdoc = withGuard + poller;
+            document.body.appendChild(iframe);
+        });
+    }
+
+    function fmtState(s){
+        return { complet:'confirmed', en_attente:'pending', invalide:'invalid', inverifiable:'unverifiable' }[s] || s;
+    }
+
+    async function run(){
+        if (!cardText) return;
+        resultsArea.style.display = 'block';
+        clear(rCard); clear(rProof); clear(rMeta); scopeNote.style.display='none';
+        row(rCard, 'waiting', '&hellip;', 'Checking the card…', 'Running its own integrity script in a sandboxed, network-disabled frame.');
+
+        let res;
+        try {
+            res = await computeCanonicalHash(cardText);
+        } catch (e) {
+            clear(rCard);
+            row(rCard, 'bad', '&#10007;', 'Could not check this file', e.message);
+            return;
+        }
+        clear(rCard);
+
+        if (!res.found) {
+            row(rCard, 'bad', '&#10007;', 'Not recognised as an IIC card', 'No embedded integrity reference was found in this file. Make sure you dropped the exported card (.html) itself, not another file, and that it was exported with generator v10.3 or later.');
+            return;
+        }
+
+        const selfOk = res.ref && res.live === res.ref;
+        if (selfOk) {
+            row(rCard, 'ok', '&#10003;', 'Card integrity verified', 'The file\'s canonical fingerprint matches the reference baked in at export time. This card has not been modified since it was generated.');
+        } else if (res.ref) {
+            row(rCard, 'bad', '&#10007;', 'Card integrity FAILED', 'The live canonical fingerprint does not match the reference embedded in the file. This file has been modified since it was exported, or is corrupted. Do not trust it.<br><br><strong>Reference:</strong> <code>'+res.ref+'</code><br><strong>Live:</strong> <code>'+res.live+'</code>');
+        } else {
+            row(rCard, 'bad', '&#10007;', 'No reference fingerprint found', 'The card could compute a live fingerprint but has no embedded reference to compare it to.');
+        }
+
+        if (proofObj) {
+            const empreinte = proofObj.contenu && proofObj.contenu.empreinte;
+            if (!empreinte) {
+                row(rProof, 'bad', '&#10007;', 'Proof file not recognised', 'This JSON file does not look like a VerifBox anchor proof (no <code>contenu.empreinte</code> field).');
+            } else {
+                const matches = res.live === empreinte;
+                if (matches) {
+                    row(rProof, 'ok', '&#10003;', 'This file matches its anchor proof', 'The card\'s canonical fingerprint equals the <code>empreinte</code> recorded in the proof — this is the exact file that was anchored.');
+                } else {
+                    row(rProof, 'bad', '&#10007;', 'This file does NOT match this anchor proof', 'The card\'s canonical fingerprint differs from the proof\'s <code>empreinte</code>. Either this proof belongs to a different card/version, or the card was modified after anchoring.<br><br><strong>Card fingerprint:</strong> <code>'+res.live+'</code><br><strong>Proof empreinte:</strong> <code>'+empreinte+'</code>');
+                }
+
+                const c = proofObj.contenu || {};
+                const tsa = (proofObj.jetons && proofObj.jetons.iic_tsa) || {};
+                const anc = proofObj.ancrages || {};
+                let metaHtml = '<div class="kv">';
+                metaHtml += '<div class="k">Timestamped</div><div class="v">'+(c.horodatage||'—')+'</div>';
+                metaHtml += '<div class="k">Signing key</div><div class="v">'+(c.cle||'—')+'</div>';
+                metaHtml += '<div class="k">Issuer</div><div class="v">'+(c.emetteur||'—')+'</div>';
+                if (tsa.heure) metaHtml += '<div class="k">IIC TSA token</div><div class="v">'+tsa.heure+' (RFC 3161, policy '+(tsa.politique||'—')+')</div>';
+                if (anc.attestation) metaHtml += '<div class="k">Attestation anchor</div><div class="v">'+fmtState(anc.attestation.etat)+' ('+(anc.attestation.format||'—')+')</div>';
+                if (anc.bitcoin) metaHtml += '<div class="k">Bitcoin anchor</div><div class="v">'+fmtState(anc.bitcoin.etat)+' ('+(anc.bitcoin.format||'—')+')</div>';
+                metaHtml += '</div>';
+                rMeta.innerHTML = metaHtml;
+                scopeNote.style.display = 'block';
+            }
+        } else {
+            row(rProof, 'info', '&#8505;', 'No anchor proof provided', 'Add the <code>&lt;CID&gt;-anchor-proof.json</code> file to also check that this exact file is the one that was anchored on-chain.');
+        }
+    }
+
+    function wireDrop(zone, input, onFile){
+        ['dragenter','dragover'].forEach(ev=>zone.addEventListener(ev,e=>{e.preventDefault();zone.classList.add('drag');}));
+        ['dragleave','drop'].forEach(ev=>zone.addEventListener(ev,e=>{e.preventDefault();zone.classList.remove('drag');}));
+        zone.addEventListener('drop', e=>{ if(e.dataTransfer.files.length>0) onFile(e.dataTransfer.files[0]); });
+        zone.addEventListener('click', ()=>input.click());
+        input.addEventListener('change', e=>{ if(e.target.files.length>0) onFile(e.target.files[0]); });
+    }
+
+    wireDrop(dzCard, fileCard, async function(file){
+        cardText = await file.text();
+        dzCard.classList.add('has-file');
+        document.getElementById('dzCardLabel').textContent = file.name;
+        run();
+    });
+    wireDrop(dzProof, fileProof, async function(file){
+        try {
+            proofObj = JSON.parse(await file.text());
+            dzProof.classList.add('has-file');
+            document.getElementById('dzProofLabel').textContent = file.name;
+        } catch(e) {
+            proofObj = null;
+            document.getElementById('dzProofLabel').textContent = 'Not valid JSON — try again';
+        }
+        run();
+    });
+})();
+</script>
+</body>
+</html>
